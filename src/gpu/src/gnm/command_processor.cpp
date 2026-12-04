@@ -64,7 +64,8 @@ void CommandProcessor::execute(const std::vector<Packet> &packets, ICommandSink 
             ++stats_.draws;
             sink.on_draw(packet.payload0);
             break;
-        case PacketType::SetRegister:
+        case PacketType::SetContextRegister:
+        case PacketType::SetShaderRegister:
             registers_[packet.payload0] = packet.payload1;
             ++stats_.register_writes;
             break;
@@ -72,9 +73,9 @@ void CommandProcessor::execute(const std::vector<Packet> &packets, ICommandSink 
             ++stats_.events;
             sink.on_event_write(packet.payload0);
             break;
-        case PacketType::DmaData:
-            ++stats_.dma_transfers;
-            sink.on_dma(packet.payload0, packet.payload1);
+        case PacketType::DataMove:
+            ++stats_.data_moves;
+            sink.on_data_move(packet.payload0, packet.payload1);
             break;
         case PacketType::UserMarker:
             // Debug marker: a real processor could emit a trace event here.

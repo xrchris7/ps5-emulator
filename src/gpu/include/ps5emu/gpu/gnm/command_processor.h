@@ -45,14 +45,20 @@ using core::u32;
 using core::u64;
 using core::u8;
 
+// Packet types named after the AGC/GNM PM4 family (docs/RESEARCH.md §5):
+// SET_CONTEXT_REG, SET_SH_REG, RELEASE_MEM, WRITE_DATA/COPY_DATA/DMA_DATA,
+// DISPATCH_INDIRECT, DRAW. This subset folds the three data-move packets
+// into one type; full per-packet payload layouts are roadmap M3 work.
 enum class PacketType : u32 {
     Noop = 0,
-    EventWrite = 1,     // signal a synchronization event (doorbell analogue)
-    IndirectBuffer = 2, // unsupported: parsing halts on it
-    Draw = 3,           // draw call: payload0 = index/draw count
-    SetRegister = 4,    // payload0 = register offset, payload1 = value
-    DmaData = 5,        // payload0 = destination address, payload1 = size
-    UserMarker = 6,     // debug marker (ps5-emulator extension)
+    EventWrite = 1,         // RELEASE_MEM-style: signal a synchronization event
+    IndirectBuffer = 2,     // DISPATCH_INDIRECT: rejected at parse time (M3+)
+    Draw = 3,               // DRAW: payload0 = draw/index count
+    SetContextRegister = 4, // SET_CONTEXT_REG: payload0 = offset, payload1 = value
+    SetShaderRegister = 5,  // SET_SH_REG: payload0 = offset, payload1 = value
+    DataMove = 6,           // WRITE_DATA/COPY_DATA/DMA_DATA: payload0 = destination,
+                            // payload1 = size
+    UserMarker = 7,         // debug marker (ps5-emulator extension)
 };
 
 struct Packet {
@@ -70,7 +76,7 @@ public:
 
     virtual void on_draw(u32 count) = 0;
     virtual void on_event_write(u32 event) = 0;
-    virtual void on_dma(u32 destination, u32 size) = 0;
+    virtual void on_data_move(u32 destination, u32 size) = 0;
 };
 
 class CommandProcessor {
@@ -80,7 +86,7 @@ public:
         u64 draws = 0;
         u64 register_writes = 0;
         u64 events = 0;
-        u64 dma_transfers = 0;
+        u64 data_moves = 0;
         u64 errors = 0;
     };
 

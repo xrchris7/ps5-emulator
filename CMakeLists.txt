@@ -7,7 +7,7 @@ cmake_minimum_required(VERSION 3.16)
 
 project(
     ps5-emulator
-    VERSION 0.1.0
+    VERSION 0.2.0
     DESCRIPTION "Open-source PS5 emulator research platform"
     LANGUAGES CXX)
 
@@ -32,6 +32,18 @@ set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
 # --- Options -----------------------------------------------------------------
 option(PS5EMU_ENABLE_VULKAN "Build the Vulkan GPU backend" ON)
 option(PS5EMU_BUILD_TESTS "Build the unit test suite" ON)
+option(PS5EMU_ENABLE_SANITIZERS
+       "Enable AddressSanitizer + UndefinedBehaviorSanitizer (GCC/Clang; use with Debug)" OFF)
+
+if(PS5EMU_ENABLE_SANITIZERS)
+    if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang|AppleClang")
+        add_compile_options(-fsanitize=address,undefined -fno-omit-frame-pointer -g)
+        add_link_options(-fsanitize=address,undefined)
+        message(STATUS "Sanitizers       : ASan + UBSan ENABLED")
+    else()
+        message(WARNING "PS5EMU_ENABLE_SANITIZERS is only supported on GCC/Clang — ignoring")
+    endif()
+endif()
 
 # --- Dependencies ------------------------------------------------------------
 # Vulkan is optional: when the SDK is not found the project still builds with

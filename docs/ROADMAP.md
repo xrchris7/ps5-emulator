@@ -93,6 +93,10 @@ full decode tables validated against a public opcode reference.
       standard PM4 type-3 packets (docs/RESEARCH.md §5); this implements the
       subset structure — draw / register / event / DMA / marker packets
       dispatched to an `ICommandSink` — as the ingestion seam.
+- [x] End-to-end ingestion demo — **shipped in v0.4.0**
+      (`ps5emu --run-agc-demo`): a synthetic AGC-style stream is parsed,
+      dispatched, decoded, and verified; packet types carry AGC family
+      names (SET_CONTEXT_REG / SET_SH_REG / RELEASE_MEM-style / data-move).
 - [ ] Extend toward the full AGC/GNM packet set and feed `IGpuDevice` /
       the Vulkan backend from parsed streams
 - [ ] Descriptor set management (buffer/texture descriptors from emulated
@@ -112,8 +116,11 @@ caller.
       seam with 8 representative system modules (kernel, libc, GNM driver,
       pad, audio out, RTC, display, sysmem) and diagnostic stubs; dump with
       `ps5emu --list-hle`.
-- [ ] NID-hash symbol resolution, real implementations replacing stubs,
-      syscall dispatch, module loading from decrypted dumps
+- [x] NID-style symbol hashing + hash-based lookup — **shipped in v0.4.0**
+      (`hle::nid_of_symbol`, `SceModule::find_by_nid`; documented as our own
+      FNV-1a stand-in, NOT firmware NIDs).
+- [ ] Real implementations replacing stubs, syscall dispatch, module
+      loading from decrypted dumps
 - [ ] Save-data interface
 - [x] DualSense controller model — **shipped in v0.3.0**
       (`input::DualSenseState`: battery, IMU, touchpad, light bar, adaptive
@@ -144,7 +151,9 @@ already work as of v0.2.0 — `ps5emu --elf hello.elf --run`.)
 - Full Zen 2 feature coverage (SIMD, virtualization extensions off-limits)
 - Performance work: JIT optimization, GPU pipeline caching, multithreaded
  emu core
-- Compatibility reporting infrastructure (per-title status database)
+- [x] Compatibility reporting infrastructure — **shipped in v0.4.0**:
+      CI-validated structured database (`docs/compatibility/`), per-title
+      status plus cited landscape reports
 
 ## How to influence this roadmap
 

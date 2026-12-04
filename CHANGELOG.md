@@ -6,6 +6,36 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-04
+
+### Added
+
+- **CI-validated compatibility database** (`docs/compatibility/`): a
+  structured, versioned record of per-title status — honestly
+  `not-implemented` for every retail title today (nothing boots yet) —
+  alongside cited, dated community reports for the wider PS5 emulation
+  landscape (Astro Bot included, covering official KytyPS5 reports and
+  community-fork results). Schema-validated by
+  `tools/check_compatibility.py`; a dedicated CI job gates every push.
+- **AGC packet naming**: command-processor packet types now mirror the real
+  AGC/GNM PM4 family — `SET_CONTEXT_REG`, `SET_SH_REG`, RELEASE_MEM-style
+  events, the `WRITE_DATA`/`COPY_DATA`/`DMA_DATA` data-move family, and
+  `DISPATCH_INDIRECT` (rejected at parse until M3).
+- **NID-style symbol resolution** (`hle::nid_of_symbol`,
+  `SceModule::find_by_nid`): deterministic FNV-1a hashes over symbol names
+  enable hash-based lookup like shadPS4's NID path. Documented as our own
+  stand-in — NOT firmware NIDs.
+- **`ps5emu --run-agc-demo`**: end-to-end guest command-ingestion demo — a
+  synthetic AGC-style PM4 stream is parsed, dispatched through the command
+  processor, decoded, and verified.
+
+### Changed
+
+- `ICommandSink::on_dma` renamed to `on_data_move` (AGC family naming);
+  command-processor tests now cover both register-write families, the
+  data-move family, and reserved-payload rejection.
+- Test suite grown 65 → 66 cases (NID resolution).
+
 ## [0.3.0] - 2026-12-04
 
 Research-driven release: the architecture is now grounded in a survey of how

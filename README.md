@@ -29,7 +29,7 @@ documentation instead of folklore, CI instead of "works on my machine."
 **No game boots yet — homebrew or retail.** Every claim below about what
 "works" is enforced by the test suite and CI.
 
-## What works today (v0.3.0)
+## What works today (v0.4.0)
 
 | Component | Status | Details |
 |---|---|---|
@@ -42,7 +42,8 @@ documentation instead of folklore, CI instead of "works on my machine."
 | **ELF64 loader** | ✅ **working + tested** | validates ET_EXEC x86-64 images, loads PT_LOAD segments into guest memory, entry point; relocations/PIE = roadmap |
 | GPU abstraction + Null backend | ✅ working | `IGpuDevice`, graceful degradation |
 | **Vulkan backend (headless)** | ✅ **working + verified** | full pipeline, render, host readback, **pixel verification** |
-| **GPU command processor** | ✅ **working + tested** | PM4-style (GNM/AGC family) packet parsing + dispatch — draw / register / event / DMA packets; the ingestion seam real console GPUs use |
+| **GPU command processor** | ✅ **working + tested** | PM4-style (AGC/GNM family: SET_CONTEXT_REG, SET_SH_REG, DRAW, event, data-move) parsing + dispatch — the ingestion seam real console GPUs use; try `ps5emu --run-agc-demo` |
+| **Compatibility database** | ✅ working + CI-validated | structured per-title status (`docs/compatibility/`): honestly `not-implemented` for retail titles today, plus cited/dated landscape reports (Astro Bot included) |
 | Input layer | ✅ partial | button constants + dead-zone math + **DualSense model** (battery, IMU, touchpad, light bar, adaptive triggers — tested); device backends = M1/M4 |
 | Audio backend | 📐 interface only | Null implementation; real backend = roadmap M1 |
 | CPU: full ISA + JIT | 🚧 roadmap | M2 — the interpreter is the reference the JIT will be validated against |
@@ -157,6 +158,17 @@ Full details, diagrams and design principles: **[docs/ARCHITECTURE.md](docs/ARCH
 Honest milestones with acceptance criteria: **[docs/ROADMAP.md](docs/ROADMAP.md)**.
 Architecture grounded in a survey of how real console emulators are built
 (RPCS3, shadPS4, and the 2026 PS5 projects): **[docs/RESEARCH.md](docs/RESEARCH.md)**.
+
+## Compatibility database
+
+Versioned and **CI-validated**: `docs/compatibility/compatibility.json`
+records per-title support — for this project (honestly `not-implemented`
+for every retail title as of v0.4.0: no AGC GPU translation, no shader
+recompilation, no complete system HLE) and for the wider PS5 emulation
+landscape (cited, dated community reports — Astro Bot included). Validate
+locally with `python3 tools/check_compatibility.py`; CI fails on any
+schema violation. See `docs/compatibility/README.md` for the schema and
+how to contribute results.
 
 ## Project layout
 

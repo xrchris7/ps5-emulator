@@ -1,0 +1,18 @@
+# Copyright (c) 2026 ps5-emulator contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Formatting rules enforced by CI (see .github/workflows/ci.yml).
+# Run `clang-format -i` on touched files before committing.
+---
+BasedOnStyle: LLVM
+IndentWidth: 4
+ColumnLimit: 100
+PointerAlignment: Right
+AccessModifierOffset: -4
+SortIncludes: CaseInsensitive
+IncludeBlocks: Preserve
+NamespaceIndentation: None
+ReflowComments: true
+AllowShortIfStatementsOnASingleLine: WithoutElse
+AllowShortFunctionsOnASingleLine: Inline
+SeparateDefinitionBlocks: Leave

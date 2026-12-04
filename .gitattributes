@@ -1,0 +1,22 @@
+# Normalize line endings: LF in the repo, checkout as-is on all platforms.
+* text=auto eol=lf
+
+# Sources and metadata are text.
+*.h text
+*.cpp text
+*.in text
+*.md text
+*.yml text
+*.yaml text
+*.json text
+*.glsl text
+*.vert text
+*.frag text
+*.sh text eol=lf
+*.py text eol=lf
+LICENSE text
+CMakeLists.txt text
+
+# Binary artifacts, if ever present.
+*.spv binary
+*.png binary

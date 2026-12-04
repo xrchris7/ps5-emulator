@@ -3,18 +3,20 @@
 //
 // ps5-emulator — application entry point.
 //
-// v0.4.0 modes:
+// v0.5.0 modes:
 //   (default)     headless GPU demo: render + readback pixel verification
 //   --selftest    memory subsystem self-test
 //   --run-demo    execute hand-assembled guest programs on the x86-64 interpreter
 //   --list-hle    dump the registered HLE system modules and symbol tables
 //   --run-agc-demo parse + dispatch a synthetic AGC-style PM4 command stream
 //   --elf F       load an ELF64 x86-64 executable into guest memory (--run to execute)
+//   --sfo-info F  parse and dump a param.sfo (title metadata)
 #include "ps5emu/core/cpu/cpu.h"
 #include "ps5emu/core/cpu/simple_cpu.h"
 #include "ps5emu/core/hle/sce_modules.h"
 #include "ps5emu/core/input/buttons.h"
 #include "ps5emu/core/loader/elf_loader.h"
+#include "ps5emu/core/loader/sfo.h"
 #include "ps5emu/core/log.h"
 #include "ps5emu/core/memory/address_space.h"
 #include "ps5emu/core/types.h"
@@ -24,6 +26,7 @@
 
 #include <cstdlib>
 #include <cstring>
+#include <fstream>
 #include <iomanip>
 #include <iostream>
 #include <string>
@@ -61,6 +64,7 @@ void print_usage(const char *program) {
         << "  --list-hle             list registered HLE system modules and symbols\n"
         << "  --run-agc-demo         parse + dispatch a synthetic AGC-style command stream\n"
         << "  --elf <file>           load an ELF64 x86-64 executable into guest memory\n"
+        << "  --sfo-info <file>      parse and dump a param.sfo (titles, versions)\n"
         << "\n"
         << "Options:\n"
         << "  --backend <vulkan|null>  GPU backend (default: vulkan, degrades to null)\n"
@@ -377,6 +381,46 @@ bool run_cpu_demo(u64 max_instructions) {
     return all_ok;
 }
 
+int run_sfo_info(const std::string &path) {
+    std::ifstream file(path, std::ios::binary);
+    if (!file) {
+        std::cerr << "error: cannot open '" << path << "'\n";
+        return 1;
+    }
+    std::vector<u8> image((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+
+    ps5emu::core::loader::Sfo sfo;
+    std::string error;
+    if (!ps5emu::core::loader::Sfo::parse(image.data(), image.size(), sfo, error)) {
+        std::cerr << "error: invalid param.sfo: " << error << "\n";
+        return 1;
+    }
+
+    std::cout << "param.sfo: " << path << "\n";
+    std::cout << "  version : v" << ((sfo.version() >> 8) & 0xFF) << "." << (sfo.version() & 0xFF)
+              << "\n";
+    std::cout << "  entries : " << sfo.entry_count() << "\n";
+    auto print = [&sfo](const char *key) {
+        if (sfo.find(key) == nullptr) {
+            return;
+        }
+        std::string text;
+        if (sfo.get_string(key, text)) {
+            std::cout << "  " << key << " : " << text << "\n";
+        } else {
+            u32 value = 0;
+            const bool got = sfo.get_u32(key, value);
+            std::cout << "  " << key << " : " << value << (got ? "" : " (unparsable)")
+                      << " (u32)\n";
+        }
+    };
+    print("TITLE_ID");
+    print("TITLE");
+    print("APP_VER");
+    print("SYSTEM_VER");
+    return 0;
+}
+
 bool run_elf(const std::string &path, bool run, u64 max_instructions) {
     using namespace ps5emu::core;
 
@@ -450,6 +494,7 @@ int main(int argc, char **argv) {
     bool agc_demo = false;
     bool cpu_demo = false;
     bool run_elf_mode = false;
+    std::string sfo_path;
 
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
@@ -472,6 +517,8 @@ int main(int argc, char **argv) {
             run_elf_mode = true;
         } else if (arg == "--elf" && i + 1 < argc) {
             elf_path = argv[++i];
+        } else if (arg == "--sfo-info" && i + 1 < argc) {
+            sfo_path = argv[++i];
         } else if (arg == "--backend" && i + 1 < argc) {
             backend = argv[++i];
         } else if (arg == "--frames" && i + 1 < argc) {
@@ -504,6 +551,10 @@ int main(int argc, char **argv) {
     if (agc_demo) {
         const bool ok = run_agc_demo();
         return ok ? 0 : 1;
+    }
+
+    if (!sfo_path.empty()) {
+        return run_sfo_info(sfo_path);
     }
 
     if (selftest) {

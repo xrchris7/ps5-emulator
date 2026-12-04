@@ -3,13 +3,15 @@
 //
 // ps5-emulator — application entry point.
 //
-// v0.2.0 modes:
+// v0.3.0 modes:
 //   (default)   headless GPU demo: render + readback pixel verification
 //   --selftest  memory subsystem self-test
 //   --run-demo  execute hand-assembled guest programs on the x86-64 interpreter
+//   --list-hle  dump the registered HLE system modules and symbol tables
 //   --elf F     load an ELF64 x86-64 executable into guest memory (--run to execute)
 #include "ps5emu/core/cpu/cpu.h"
 #include "ps5emu/core/cpu/simple_cpu.h"
+#include "ps5emu/core/hle/sce_modules.h"
 #include "ps5emu/core/input/buttons.h"
 #include "ps5emu/core/loader/elf_loader.h"
 #include "ps5emu/core/log.h"
@@ -54,6 +56,7 @@ void print_usage(const char *program) {
         << "  (default)              headless GPU demo (render + pixel verification)\n"
         << "  --selftest             memory subsystem self-test\n"
         << "  --run-demo             run hand-assembled guest programs on the interpreter\n"
+        << "  --list-hle             list registered HLE system modules and symbols\n"
         << "  --elf <file>           load an ELF64 x86-64 executable into guest memory\n"
         << "\n"
         << "Options:\n"
@@ -68,6 +71,30 @@ void print_usage(const char *program) {
 
 // Exercises AddressSpace end-to-end: commit, cross-page write/read, protection
 // enforcement, translation and release. No GPU required.
+// Dumps the registered HLE system modules and their symbol tables — the
+// guest-visible compatibility surface described in docs/RESEARCH.md.
+bool run_hle_listing() {
+    auto registry = ps5emu::core::hle::make_default_hle_registry();
+    if (registry == nullptr || !registry->initialize_all()) {
+        std::cerr << "failed to build the default HLE registry\n";
+        return false;
+    }
+    std::cout << "\nRegistered HLE system modules (" << registry->count() << "):\n";
+    for (const auto &name : registry->names()) {
+        auto *module = dynamic_cast<ps5emu::core::hle::SceModule *>(registry->find(name));
+        if (module == nullptr) {
+            std::cout << "  " << name << " (no symbol table)\n";
+            continue;
+        }
+        std::cout << "  " << name << " — " << module->functions().size() << " symbols:\n";
+        for (const auto &function : module->functions()) {
+            std::cout << "      " << function.name << "\n";
+        }
+    }
+    registry->shutdown_all();
+    return true;
+}
+
 bool run_memory_selftest() {
     using namespace ps5emu::core;
 
@@ -332,6 +359,7 @@ int main(int argc, char **argv) {
     u64 max_instructions = 1'000'000;
     bool verify = true;
     bool selftest = false;
+    bool list_hle = false;
     bool cpu_demo = false;
     bool run_elf_mode = false;
 
@@ -346,6 +374,8 @@ int main(int argc, char **argv) {
             return 0;
         } else if (arg == "--selftest") {
             selftest = true;
+        } else if (arg == "--list-hle") {
+            list_hle = true;
         } else if (arg == "--run-demo") {
             cpu_demo = true;
         } else if (arg == "--run") {
@@ -375,6 +405,11 @@ int main(int argc, char **argv) {
 
     print_banner();
     std::cout.flush(); // keep banner ahead of stderr logs when redirected
+
+    if (list_hle) {
+        const bool ok = run_hle_listing();
+        return ok ? 0 : 1;
+    }
 
     if (selftest) {
         const bool ok = run_memory_selftest();

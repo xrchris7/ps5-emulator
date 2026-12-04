@@ -1,0 +1,19 @@
+// Copyright (c) 2026 ps5-emulator contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// Generated from version.h.in by CMake — do not edit the generated copy.
+#pragma once
+
+#define PS5EMU_VERSION_MAJOR @PROJECT_VERSION_MAJOR@
+#define PS5EMU_VERSION_MINOR @PROJECT_VERSION_MINOR@
+#define PS5EMU_VERSION_PATCH @PROJECT_VERSION_PATCH@
+#define PS5EMU_VERSION_STRING "@PROJECT_VERSION@"
+
+namespace ps5emu {
+
+inline constexpr int version_major = PS5EMU_VERSION_MAJOR;
+inline constexpr int version_minor = PS5EMU_VERSION_MINOR;
+inline constexpr int version_patch = PS5EMU_VERSION_PATCH;
+inline constexpr const char* version_string = PS5EMU_VERSION_STRING;
+
+} // namespace ps5emu

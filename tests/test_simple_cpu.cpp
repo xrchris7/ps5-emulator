@@ -38,6 +38,10 @@ struct Guest {
     }
 
     void load(const std::vector<u8> &program, VAddr at) {
+        // Re-open the code region for writing first: an earlier load() may
+        // have hardened it to read-execute, and writes to RX pages fail.
+        // Same map-RW -> write -> protect-RX flow a real loader uses.
+        space.vmm().protect(code_base, 16 * PageSize, Protection::ReadWriteExecute);
         for (Size i = 0; i < program.size(); ++i) {
             space.write<u8>(at + i, program[i]);
         }
@@ -174,17 +178,151 @@ TEST(SimpleCpu, UnsupportedOpcodeFaults) {
     CHECK_TRUE(guest.cpu.fault().occurred);
 }
 
-TEST(SimpleCpu, NonRegisterAddressingFaults) {
+TEST(SimpleCpu, MemoryOperandsLoadAndStore) {
     Guest guest;
-    // add rax, [rcx] — ModRM mod=00, outside the supported subset.
-    const std::vector<u8> program = {0x48, 0x01, 0x01};
+    // mov rsi, 0x81001000; mov eax, 42; mov [rsi], rax; mov [rsi+8], rax;
+    // mov rax, [rsi+0x1010] (disp32); mov rax, [rsi]; hlt
+    const std::vector<u8> program = {
+        0x48, 0xBE, 0x00, 0x10, 0x00, 0x81, 0x00, 0x00, 0x00, 0x00, // mov rsi, 0x81001000
+        0xB8, 0x2A, 0x00, 0x00, 0x00,                               // mov eax, 42
+        0x48, 0x89, 0x06,                                           // mov [rsi], rax
+        0x48, 0x89, 0x46, 0x08,                                     // mov [rsi+8], rax (disp8)
+        0x48, 0x8B, 0x86, 0x10, 0x10, 0x00, 0x00, // mov rax, [rsi+0x1010] (disp32)
+        0x48, 0x8B, 0x06,                         // mov rax, [rsi]
+        0xF4                                      // hlt
+    };
+    guest.load(program, guest.code_base);
+    cpu::CoreState state = guest.start(guest.code_base);
+    guest.cpu.step(state, 20);
+
+    CHECK_TRUE(state.halted);
+    CHECK_FALSE(guest.cpu.fault().occurred);
+    CHECK_EQ(state.gpr[0], 42ull); // final load came back through memory
+    u64 stored8 = 0;
+    CHECK_TRUE(guest.space.read<u64>(0x8100'1008, stored8));
+    CHECK_EQ(stored8, 42ull);
+}
+
+TEST(SimpleCpu, RipRelativeMemoryOperand) {
+    Guest guest;
+    // mov rax, [rip+0x12] loads inline data at offset 0x19; a jmp over the
+    // data lands on the trailing hlt so execution never decodes data bytes.
+    // Proves RIP-relative addressing flows through protected AddressSpace.
+    const std::vector<u8> program = {
+        0x48, 0x8B, 0x05, 0x12, 0x00, 0x00, 0x00,       // mov rax, [rip+0x12]  (offsets 0-6)
+        0xEB, 0x18,                                     // jmp +0x18 -> hlt at 0x21 (offsets 7-8)
+        0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, // nop x8         (offsets 9-16)
+        0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, // nop x8         (offsets 17-24)
+        0x77, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // data 0x77      (offset 0x19)
+        0xF4                                            // hlt                  (offset 0x21)
+    };
+    guest.load(program, guest.code_base);
+    cpu::CoreState state = guest.start(guest.code_base);
+    guest.cpu.step(state, 10);
+
+    CHECK_TRUE(state.halted);
+    CHECK_FALSE(guest.cpu.fault().occurred);
+    CHECK_EQ(state.gpr[0], 0x77ull);
+}
+
+TEST(SimpleCpu, ByteMovesRespectByteGranularity) {
+    Guest guest;
+    // Fill [rsi] with 0xFF..FF via a 64-bit store, overwrite only the low
+    // byte with 0x41 via a byte store; the u64 reload proves granularity.
+    const std::vector<u8> program = {
+        0x48, 0xBE, 0x00, 0x10, 0x00, 0x81, 0x00, 0x00, 0x00, 0x00, // mov rsi, 0x81001000
+        0x48, 0xB8, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, // mov rax, -1
+        0x48, 0x89, 0x06,                                           // mov [rsi], rax
+        0xB8, 0x41, 0x00, 0x00, 0x00,                               // mov eax, 0x41
+        0x88, 0x06,                                                 // mov [rsi], al (byte)
+        0x48, 0x8B, 0x06,                                           // mov rax, [rsi]
+        0xF4};
+    guest.load(program, guest.code_base);
+    cpu::CoreState state = guest.start(guest.code_base);
+    guest.cpu.step(state, 20);
+
+    CHECK_TRUE(state.halted);
+    CHECK_FALSE(guest.cpu.fault().occurred);
+    CHECK_EQ(state.gpr[0], 0xFFFFFFFFFFFFFF41ull);
+}
+
+TEST(SimpleCpu, TestAndSetccDriveFlagsAndBytes) {
+    Guest guest;
+    // test rax, rax with rax=0 -> ZF=1; sete al -> 1.
+    const std::vector<u8> zero_program = {0x48, 0x85, 0xC0, 0x0F, 0x94, 0xC0, 0xF4};
+    guest.load(zero_program, guest.code_base);
+    cpu::CoreState state = guest.start(guest.code_base);
+    guest.cpu.step(state, 10);
+    CHECK_EQ(state.gpr[0], 1ull);
+    CHECK_TRUE(state.rflags & (1u << 6));
+    CHECK_FALSE(guest.cpu.fault().occurred);
+
+    // mov eax, 5; test rax, rax; setne al -> 1 (ZF clear).
+    const std::vector<u8> nonzero_program = {0xB8, 0x05, 0x00, 0x00, 0x00, 0x48,
+                                             0x85, 0xC0, 0x0F, 0x95, 0xC0, 0xF4};
+    guest.load(nonzero_program, guest.code_base);
+    cpu::CoreState state2 = guest.start(guest.code_base);
+    guest.cpu.step(state2, 10);
+    CHECK_EQ(state2.gpr[0], 1ull);
+    CHECK_FALSE(state2.rflags & (1u << 6));
+}
+
+TEST(SimpleCpu, ImulAndMovsxdSignExtension) {
+    Guest guest;
+    // mov eax, 14; imul rax, rax, 3 -> 42; mov ecx, 6; imul rcx, rcx, 7 -> 42;
+    // movsxd rdx, rcx -> 42; hlt
+    const std::vector<u8> program = {0xB8, 0x0E, 0x00, 0x00, 0x00,       // mov eax, 14
+                                     0x69, 0xC0, 0x03, 0x00, 0x00, 0x00, // imul rax, rax, 3
+                                     0xB9, 0x06, 0x00, 0x00, 0x00,       // mov ecx, 6
+                                     0x6B, 0xC9, 0x07,                   // imul rcx, rcx, 7
+                                     0x48, 0x63, 0xD1,                   // movsxd rdx, rcx
+                                     0xF4};
+    guest.load(program, guest.code_base);
+    cpu::CoreState state = guest.start(guest.code_base);
+    guest.cpu.step(state, 10);
+
+    CHECK_TRUE(state.halted);
+    CHECK_FALSE(guest.cpu.fault().occurred);
+    CHECK_EQ(state.gpr[0], 42ull); // rax
+    CHECK_EQ(state.gpr[1], 42ull); // rcx
+    CHECK_EQ(state.gpr[2], 42ull); // rdx via movsxd
+}
+
+TEST(SimpleCpu, XchgCdqAndPushImmediates) {
+    Guest guest;
+    // mov eax, 42; cdq -> rdx=0; xchg rdx, rax; push 5; pop rax -> rax=5;
+    // mov eax, -1; cdq -> rdx = sign of the 32-bit eax = all ones; hlt
+    const std::vector<u8> program = {0xB8, 0x2A, 0x00, 0x00, 0x00, // mov eax, 42
+                                     0x99,                         // cdq
+                                     0x48, 0x87, 0xC2,             // xchg rdx, rax
+                                     0x6A, 0x05,                   // push 5
+                                     0x58,                         // pop rax
+                                     0xB8, 0xFF, 0xFF, 0xFF, 0xFF, // mov eax, -1 (zero-extended)
+                                     0x99,                         // cdq
+                                     0xF4};
+    guest.load(program, guest.code_base);
+    cpu::CoreState state = guest.start(guest.code_base);
+    guest.cpu.step(state, 20);
+
+    CHECK_TRUE(state.halted);
+    CHECK_FALSE(guest.cpu.fault().occurred);
+    CHECK_EQ(state.gpr[0], 0xFFFFFFFFull);         // eax = -1 zero-extended
+    CHECK_EQ(state.gpr[2], 0xFFFFFFFFFFFFFFFFull); // cdq signs from 32-bit eax
+    CHECK_EQ(state.gpr[4], guest.stack_top);       // push/pop balanced
+}
+
+TEST(SimpleCpu, SibAddressingFaultsCleanly) {
+    Guest guest;
+    // add rax, [rcx + rax*1] — ModRM rm=100 selects a SIB byte, which the
+    // v0.3.0 subset does not decode yet; the core must fault, not crash.
+    const std::vector<u8> program = {0x48, 0x01, 0x04, 0x05};
     guest.load(program, guest.code_base);
     cpu::CoreState state = guest.start(guest.code_base);
     guest.cpu.step(state, 10);
 
     CHECK_TRUE(state.halted);
     CHECK_TRUE(guest.cpu.fault().occurred);
-    CHECK_TRUE(guest.cpu.fault().reason.find("addressing") != std::string::npos);
+    CHECK_TRUE(guest.cpu.fault().reason.find("SIB") != std::string::npos);
 }
 
 TEST(SimpleCpu, InstructionLimitStopsExecution) {

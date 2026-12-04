@@ -88,7 +88,8 @@ TEST(VirtualMemory, ProtectUpdatesTranslations) {
 }
 
 TEST(VirtualMemory, QueryReconstructsContiguousMapping) {
-    PhysicalMemory store("store", 3 * PageSize);
+    // The store must span offset (1 page) + mapped size (3 pages) = 4 pages.
+    PhysicalMemory store("store", 4 * PageSize);
     VirtualMemoryManager vmm;
     REQUIRE_TRUE(vmm.map(0x60000, 3 * PageSize, &store, PageSize, Protection::ReadExecute));
 

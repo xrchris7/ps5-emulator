@@ -105,6 +105,7 @@ inline int run_all() {
 #define REQUIRE_EQ(a, b)                                                                           \
     do {                                                                                           \
         if (!((a) == (b))) {                                                                       \
+            ++::tf::failure_count(); /* aborted cases must still count as failures */              \
             std::cerr << __FILE__ << ":" << __LINE__ << ": REQUIRE_EQ failed: " #a " == " #b " ("  \
                       << (a) << " vs " << (b) << ")\n";                                            \
             throw ::tf::RequireFailure{};                                                          \
@@ -114,6 +115,7 @@ inline int run_all() {
 #define REQUIRE_TRUE(x)                                                                            \
     do {                                                                                           \
         if (!(x)) {                                                                                \
+            ++::tf::failure_count(); /* aborted cases must still count as failures */              \
             std::cerr << __FILE__ << ":" << __LINE__ << ": REQUIRE failed: " #x "\n";              \
             throw ::tf::RequireFailure{};                                                          \
         }                                                                                          \

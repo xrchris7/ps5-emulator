@@ -3,12 +3,13 @@
 //
 // ps5-emulator — application entry point.
 //
-// v0.3.0 modes:
-//   (default)   headless GPU demo: render + readback pixel verification
-//   --selftest  memory subsystem self-test
-//   --run-demo  execute hand-assembled guest programs on the x86-64 interpreter
-//   --list-hle  dump the registered HLE system modules and symbol tables
-//   --elf F     load an ELF64 x86-64 executable into guest memory (--run to execute)
+// v0.4.0 modes:
+//   (default)     headless GPU demo: render + readback pixel verification
+//   --selftest    memory subsystem self-test
+//   --run-demo    execute hand-assembled guest programs on the x86-64 interpreter
+//   --list-hle    dump the registered HLE system modules and symbol tables
+//   --run-agc-demo parse + dispatch a synthetic AGC-style PM4 command stream
+//   --elf F       load an ELF64 x86-64 executable into guest memory (--run to execute)
 #include "ps5emu/core/cpu/cpu.h"
 #include "ps5emu/core/cpu/simple_cpu.h"
 #include "ps5emu/core/hle/sce_modules.h"
@@ -18,6 +19,7 @@
 #include "ps5emu/core/memory/address_space.h"
 #include "ps5emu/core/types.h"
 #include "ps5emu/core/version.h"
+#include "ps5emu/gpu/gnm/command_processor.h"
 #include "ps5emu/gpu/gpu_device.h"
 
 #include <cstdlib>
@@ -57,6 +59,7 @@ void print_usage(const char *program) {
         << "  --selftest             memory subsystem self-test\n"
         << "  --run-demo             run hand-assembled guest programs on the interpreter\n"
         << "  --list-hle             list registered HLE system modules and symbols\n"
+        << "  --run-agc-demo         parse + dispatch a synthetic AGC-style command stream\n"
         << "  --elf <file>           load an ELF64 x86-64 executable into guest memory\n"
         << "\n"
         << "Options:\n"
@@ -71,6 +74,90 @@ void print_usage(const char *program) {
 
 // Exercises AddressSpace end-to-end: commit, cross-page write/read, protection
 // enforcement, translation and release. No GPU required.
+// Minimal ICommandSink for the AGC demo: counts and narrates dispatches.
+class DemoCommandSink final : public gpu::ICommandSink {
+public:
+    void on_draw(u32 count) override {
+        ++draws;
+        std::cout << "    -> DRAW dispatch (count=" << count << ")\n";
+    }
+    void on_event_write(u32 event) override {
+        ++events;
+        std::cout << "    -> EVENT write (event=" << event << ")\n";
+    }
+    void on_data_move(u32 destination, u32 size) override {
+        ++data_moves;
+        std::cout << "    -> DATA MOVE (dst=0x" << std::hex << destination << std::dec
+                  << ", size=" << size << ")\n";
+    }
+    u32 draws = 0;
+    u32 events = 0;
+    u32 data_moves = 0;
+};
+
+const char *packet_type_name(gpu::PacketType type) {
+    switch (type) {
+    case gpu::PacketType::Noop:
+        return "NOOP";
+    case gpu::PacketType::EventWrite:
+        return "EVENT_WRITE (RELEASE_MEM family)";
+    case gpu::PacketType::IndirectBuffer:
+        return "INDIRECT (rejected)";
+    case gpu::PacketType::Draw:
+        return "DRAW";
+    case gpu::PacketType::SetContextRegister:
+        return "SET_CONTEXT_REG";
+    case gpu::PacketType::SetShaderRegister:
+        return "SET_SH_REG";
+    case gpu::PacketType::DataMove:
+        return "DATA_MOVE (WRITE_DATA/COPY_DATA/DMA_DATA family)";
+    case gpu::PacketType::UserMarker:
+        return "USER_MARKER";
+    }
+    return "UNKNOWN";
+}
+
+// End-to-end demo of the guest command-ingestion path (roadmap M3): builds
+// a synthetic AGC-style PM4 stream, parses it, dispatches it through the
+// command processor, and prints the decoded result. Register offsets are
+// illustrative, not real AGC values — full fidelity is M3 work.
+bool run_agc_demo() {
+    std::vector<u8> stream;
+    auto emit = [&stream](gpu::PacketType type, u32 payload0, u32 payload1) {
+        u8 slot[16];
+        const u32 written = gpu::CommandProcessor::encode(slot, type, 3, payload0, payload1);
+        stream.insert(stream.end(), slot, slot + written);
+    };
+
+    emit(gpu::PacketType::SetContextRegister, 0x2B28, 0x0001);
+    emit(gpu::PacketType::SetShaderRegister, 0x0000, 0x0002);
+    emit(gpu::PacketType::DataMove, 0x8100'0000, 0x100); // "vertex buffer upload"
+    emit(gpu::PacketType::Draw, 3, 0);
+    emit(gpu::PacketType::EventWrite, 1, 0); // submission fence
+
+    const auto packets =
+        gpu::CommandProcessor::parse(stream.data(), static_cast<u32>(stream.size()));
+    std::cout << "\nAGC command-stream demo: " << packets.size() << " packets parsed\n";
+    for (const auto &packet : packets) {
+        std::cout << "  " << packet_type_name(packet.type) << "  p0=0x" << std::hex
+                  << packet.payload0 << " p1=0x" << packet.payload1 << std::dec << "\n";
+    }
+
+    DemoCommandSink sink;
+    gpu::CommandProcessor processor;
+    processor.execute(packets, sink);
+    const gpu::CommandProcessor::Stats &stats = processor.stats();
+    std::cout << "  stats: packets=" << stats.packets
+              << " register_writes=" << stats.register_writes << " draws=" << stats.draws
+              << " events=" << stats.events << " data_moves=" << stats.data_moves
+              << " errors=" << stats.errors << "\n";
+
+    const bool ok = packets.size() == 5 && sink.draws == 1 && sink.events == 1 &&
+                    sink.data_moves == 1 && stats.register_writes == 2 && stats.errors == 0;
+    std::cout << "agc command-stream demo: " << (ok ? "PASS" : "FAIL") << "\n";
+    return ok;
+}
+
 // Dumps the registered HLE system modules and their symbol tables — the
 // guest-visible compatibility surface described in docs/RESEARCH.md.
 bool run_hle_listing() {
@@ -360,6 +447,7 @@ int main(int argc, char **argv) {
     bool verify = true;
     bool selftest = false;
     bool list_hle = false;
+    bool agc_demo = false;
     bool cpu_demo = false;
     bool run_elf_mode = false;
 
@@ -376,6 +464,8 @@ int main(int argc, char **argv) {
             selftest = true;
         } else if (arg == "--list-hle") {
             list_hle = true;
+        } else if (arg == "--run-agc-demo") {
+            agc_demo = true;
         } else if (arg == "--run-demo") {
             cpu_demo = true;
         } else if (arg == "--run") {
@@ -408,6 +498,11 @@ int main(int argc, char **argv) {
 
     if (list_hle) {
         const bool ok = run_hle_listing();
+        return ok ? 0 : 1;
+    }
+
+    if (agc_demo) {
+        const bool ok = run_agc_demo();
         return ok ? 0 : 1;
     }
 

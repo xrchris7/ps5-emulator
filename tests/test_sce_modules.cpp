@@ -64,6 +64,26 @@ TEST(SceModules, DuplicateRegistrationIsRejected) {
     CHECK_EQ(registry.count(), Size{8});
 }
 
+TEST(SceModules, NidStyleHashingResolvesSymbols) {
+    // Deterministic and distinct across the registered symbol set.
+    CHECK_EQ(hle::nid_of_symbol("scePadReadState"), hle::nid_of_symbol("scePadReadState"));
+    CHECK_TRUE(hle::nid_of_symbol("scePadReadState") != hle::nid_of_symbol("scePadOpen"));
+
+    auto registry = hle::make_default_hle_registry();
+    REQUIRE_TRUE(registry != nullptr);
+    auto *pad = static_cast<hle::SceModule *>(registry->find("libScePad"));
+    REQUIRE_TRUE(pad != nullptr);
+
+    const hle::SceFunction *by_name = pad->find("scePadReadState");
+    REQUIRE_TRUE(by_name != nullptr);
+    CHECK_TRUE(by_name->nid != 0);
+
+    const hle::SceFunction *by_nid = pad->find_by_nid(by_name->nid);
+    REQUIRE_TRUE(by_nid != nullptr);
+    CHECK_EQ(by_nid->nid, by_name->nid);
+    CHECK_TRUE(pad->find_by_nid(0xDEADBEEF) == nullptr);
+}
+
 TEST(SceModules, RegistryLifecycleRunsModuleInitializeAndShutdown) {
     auto registry = hle::make_default_hle_registry();
     REQUIRE_TRUE(registry != nullptr);

@@ -40,9 +40,15 @@ namespace ps5emu::core::hle {
 // six slots; `count` is how many are valid.
 using SceHostFn = std::function<u64(const u64 *args, u32 count)>;
 
+// NID-style symbol hash (FNV-1a, 32-bit) computed over the symbol name.
+// IMPORTANT: real firmware NIDs are Sony-assigned hashes; this is our own
+// deterministic stand-in enabling hash-based table resolution (roadmap M4).
+// It is NOT a firmware NID and must never be described as one.
+[[nodiscard]] u32 nid_of_symbol(std::string_view name);
+
 struct SceFunction {
     std::string name; // guest symbol, e.g. "sceGnmSubmitCommandBuffers"
-    u32 nid = 0;      // NID hash of the symbol (0 = not assigned yet)
+    u32 nid = 0;      // NID-style hash of the symbol (nid_of_symbol)
     SceHostFn impl;   // host implementation (stub until roadmap M4)
 };
 
@@ -59,6 +65,10 @@ public:
     // Symbol lookup, mirroring the linker's import-fixup step. Returns
     // nullptr for unknown symbols.
     [[nodiscard]] const SceFunction *find(std::string_view symbol) const;
+
+    // Hash-based lookup, mirroring shadPS4's NID resolution path. Returns
+    // nullptr for unknown hashes.
+    [[nodiscard]] const SceFunction *find_by_nid(u32 nid) const;
 
     [[nodiscard]] const std::vector<SceFunction> &functions() const { return functions_; }
 

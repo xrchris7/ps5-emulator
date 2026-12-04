@@ -24,11 +24,23 @@ SceHostFn stub_tick_resolution() {
 SceFunction make_function(const char *name, SceHostFn impl) {
     SceFunction function;
     function.name = name;
+    function.nid = nid_of_symbol(name);
     function.impl = std::move(impl);
     return function;
 }
 
 } // namespace
+
+u32 nid_of_symbol(std::string_view name) {
+    // FNV-1a, 32-bit — deterministic, dependency-free, and documented as
+    // our own stand-in (NOT a firmware NID; see header).
+    u32 hash = 2166136261u;
+    for (const char c : name) {
+        hash ^= static_cast<u32>(static_cast<u8>(c));
+        hash *= 16777619u;
+    }
+    return hash;
+}
 
 SceModule::SceModule(std::string module_name, std::vector<SceFunction> functions)
     : name_(std::move(module_name)), functions_(std::move(functions)) {}
@@ -36,6 +48,15 @@ SceModule::SceModule(std::string module_name, std::vector<SceFunction> functions
 const SceFunction *SceModule::find(std::string_view symbol) const {
     for (const SceFunction &function : functions_) {
         if (symbol == function.name) {
+            return &function;
+        }
+    }
+    return nullptr;
+}
+
+const SceFunction *SceModule::find_by_nid(u32 nid) const {
+    for (const SceFunction &function : functions_) {
+        if (function.nid == nid) {
             return &function;
         }
     }

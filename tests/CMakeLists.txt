@@ -7,7 +7,10 @@ add_executable(
     test_physical_memory.cpp
     test_virtual_memory.cpp
     test_address_space.cpp
-    test_hle_cpu.cpp)
+    test_hle_cpu.cpp
+    test_simple_cpu.cpp
+    test_elf_loader.cpp
+    test_input.cpp)
 
 target_link_libraries(ps5emu_tests PRIVATE ps5emu_core ps5emu_gpu)
 

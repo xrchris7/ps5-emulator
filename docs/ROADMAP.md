@@ -136,6 +136,10 @@ syscalls through the registry and observes correct side effects in tests.
 - [x] ELF loading into `AddressSpace` — **shipped in v0.2.0**: `ElfLoader`
       validates ET_EXEC x86-64 images and maps PT_LOAD segments (BSS-tail
       zeroing, flag-derived protections). Relocations (ET_REL/ET_DYN) remain.
+- [x] Title metadata + guest filesystem seam — **shipped in v0.5.0**:
+      `loader::Sfo` parses `param.sfo` (psdevwiki layout, bounds-checked;
+      `ps5emu --sfo-info`) and `loader::VfsRegistry` maps guest paths to host
+      directories (longest-prefix mounts, `..`-traversal rejected).
 - [ ] Boot flow: reset vector → entry point → `ICpu::step` loop with GPU +
       audio + input services running
 - [ ] First freely-licensed homebrew binary boots, renders, and exits

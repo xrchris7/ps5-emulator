@@ -6,6 +6,23 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-04
+
+### Added
+
+- **`param.sfo` parser** (`core::loader::Sfo`): bounds-checked parser for
+  PlayStation title metadata, following the psdevwiki-documented binary
+  layout (`\0PSF` magic, index/key/data tables, UTF-8 + u32 value types).
+  Rejects bad magic, truncated images, out-of-bounds table offsets, and
+  unterminated keys. Exposed via `ps5emu --sfo-info <file>`.
+- **Virtual filesystem mount registry** (`core::loader::VfsRegistry`):
+  guest-path → host-path mapping with longest-prefix mount resolution and
+  `..`-traversal rejection — the seam a game-loader VFS will hang off in
+  roadmap M5.
+- Test suites for both (`tests/test_sfo_vfs.cpp`, 4 cases): spec-conformant
+  SFO fixture built byte-by-byte in-test, malformed-image rejection,
+  mount/resolve/read, traversal protection, longest-prefix precedence.
+
 ## [0.4.0] - 2026-12-04
 
 ### Added

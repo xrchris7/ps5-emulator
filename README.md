@@ -29,7 +29,7 @@ documentation instead of folklore, CI instead of "works on my machine."
 **No game boots yet — homebrew or retail.** Every claim below about what
 "works" is enforced by the test suite and CI.
 
-## What works today (v0.4.0)
+## What works today (v0.5.0)
 
 | Component | Status | Details |
 |---|---|---|
@@ -40,6 +40,7 @@ documentation instead of folklore, CI instead of "works on my machine."
 | HLE library framework | ✅ working + tested | registry + **8 representative SCE system modules** with symbol tables and stub implementations (the shadPS4-style resolver seam) — dump them with `ps5emu --list-hle` |
 | **x86-64 interpreter** | ✅ **working + tested** | 35+-opcode subset: register **and memory operands** (disp8/disp32, RIP-relative), 0x0F two-byte map (MOVZX, SETcc), REX prefixes, ZF/SF flags, faults on unmapped/protected guest memory |
 | **ELF64 loader** | ✅ **working + tested** | validates ET_EXEC x86-64 images, loads PT_LOAD segments into guest memory, entry point; relocations/PIE = roadmap |
+| **`param.sfo` parser + VFS** | ✅ **working + tested** | psdevwiki-layout title metadata (`--sfo-info`) and a mount registry with longest-prefix resolution + traversal protection — first M5 boot-chain pieces |
 | GPU abstraction + Null backend | ✅ working | `IGpuDevice`, graceful degradation |
 | **Vulkan backend (headless)** | ✅ **working + verified** | full pipeline, render, host readback, **pixel verification** |
 | **GPU command processor** | ✅ **working + tested** | PM4-style (AGC/GNM family: SET_CONTEXT_REG, SET_SH_REG, DRAW, event, data-move) parsing + dispatch — the ingestion seam real console GPUs use; try `ps5emu --run-agc-demo` |
@@ -48,7 +49,7 @@ documentation instead of folklore, CI instead of "works on my machine."
 | Audio backend | 📐 interface only | Null implementation; real backend = roadmap M1 |
 | CPU: full ISA + JIT | 🚧 roadmap | M2 — the interpreter is the reference the JIT will be validated against |
 | Windowed presentation | 🚧 not started | roadmap M1 |
-| Boot chain / games | 🚧 not started | roadmap M5 (v1.0 target: freely-licensed homebrew) |
+| Boot chain / games | 🚧 started (M5) | `param.sfo` + VFS shipped in v0.5.0; v1.0 target: freely-licensed homebrew |
 
 ## See it run
 
@@ -123,6 +124,7 @@ ctest --test-dir build --output-on-failure              # 45 unit tests
 ./build/bin/ps5emu --selftest                           # memory self-test
 ./build/bin/ps5emu --run-demo                           # guest program demo
 ./build/bin/ps5emu --elf my.elf --run                   # load + run an ELF64
+./build/bin/ps5emu --sfo-info param.sfo                 # dump title metadata
 ./build/bin/ps5emu --backend vulkan --frames 3 --verify # render demo
 
 # Optional: AddressSanitizer + UndefinedBehaviorSanitizer

@@ -8,7 +8,7 @@ add_library(
     ps5emu_core
     STATIC src/log.cpp src/memory/physical_memory.cpp
     src/memory/virtual_memory.cpp src/memory/address_space.cpp src/cpu/simple_cpu.cpp
-    src/hle/hle.cpp src/loader/elf_loader.cpp)
+    src/hle/hle.cpp src/hle/sce_modules.cpp src/loader/elf_loader.cpp)
 
 target_include_directories(ps5emu_core
                            PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>

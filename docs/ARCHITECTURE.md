@@ -97,23 +97,56 @@ with `can_read/can_write/can_execute` predicates; every access path checks it.
 handling, copy-on-write, and hugepage-backed stores. The interfaces leave
 room for all of them.
 
-## 3. CPU subsystem (interfaces only — honesty section)
+## 3. CPU subsystem (interpreter subset — works, tested)
 
-The PS5's CPU complex is **8x AMD Zen 2 cores (x86-64)**. Today the repository
-contains (`src/core/include/ps5emu/core/cpu/cpu.h`):
+The PS5's CPU complex is **8x AMD Zen 2 cores (x86-64)**. The subsystem ships
+in three layers (`src/core/`, namespaces `ps5emu::core::cpu` and
+`ps5emu::core::loader`):
+
+### 3.1 Interfaces and scaffolding (`cpu/cpu.h`)
 
 - `CpuConfig` — entry point + core count (hardware reference constant: 8).
-- `CoreState` — GPR file (RAX..R15), RIP, reduced flags, retired-instruction
-  counter, halt flag.
+- `CoreState` — GPR file (RAX..R15, x86-64 order: RSP = index 4), RIP,
+  reduced flags, retired-instruction counter, halt flag.
 - `ICpu` — the contract every implementation fulfills: `initialize`,
-  `step(state, max_instructions)`, `request_halt`. An interpreter comes first;
-  a dynamic recompiler (JIT) is a later milestone behind the same interface.
-- `X86Decoder` — a micro-decoder that recognizes `NOP`, `HLT`, `RET`. It
-  exists to prove the fetch/decode plumbing and give tests a target; the full
-  opcode map (prefixes, ModRM/SIB/displacements, SIMD) is ROADMAP M2.
+  `step(state, max_instructions)`, `request_halt`.
+- `X86Decoder` — micro-decoder (NOP/HLT/RET) proving the fetch/decode
+  plumbing; the full opcode map is ROADMAP M2.
 
-**No guest code executes yet.** Anyone who tells you otherwise about any PS5
-emulator in 2026 is not telling the truth.
+### 3.2 `SimpleCpu` — the working interpreter (v0.2.0)
+
+A real (subset) x86-64 interpreter behind `ICpu`:
+
+- **ISA subset** (documented in `simple_cpu.h`): NOP, HLT, PUSH/POP r64
+  (REX.B → r8..r15), MOV r64←imm64 / r32←imm32 / r64←imm32(signed),
+  MOV reg↔reg, ADD/SUB/XOR (ModRM register form, set ZF), CMP r64←imm8,
+  INC, JMP rel8/rel32, CALL rel32 (pushes return address), RET, JZ/JNZ rel8.
+- **REX prefixes** (W/R/B bits) honored on the encodings that use them.
+- **Guest memory discipline**: every fetch and every operand access goes
+  through `AddressSpace` — so page protections and unmapped-memory faults are
+  enforced exactly like an MMU. Faults are recorded in `FaultInfo` (address,
+  opcode, reason) and halt the core cleanly; the host process never crashes.
+- **Flags**: ZF only so far (bit 6 of `rflags`); CF/OF/SF arrive with the full
+  decode-table milestone.
+- Deliberately unsupported so far: memory operands (ModRM mod≠3), the
+  two-byte opcode map, INT3 traps — each fails loudly with a logged reason.
+
+**Demo:** `ps5emu --run-demo` executes two hand-assembled programs (an
+arithmetic loop computing 1+…+10, and a CALL/RET routine using the guest
+stack) and dumps the resulting register file.
+
+### 3.3 ELF64 loader (`loader/elf_loader.h`, v0.2.0)
+
+`ElfLoader` validates ELF headers (magic, ELFCLASS64, little-endian,
+ET_EXEC, EM_X86_64), loads PT_LOAD segments into an `AddressSpace` with
+protections derived from ELF `p_flags`, zero-fills BSS tails, and exposes the
+entry point — so `ps5emu --elf prog --run` loads a real x86-64 executable and
+executes it on `SimpleCpu`. Relocatable/PIE images are rejected with clear
+errors (relocations are roadmap M5). Implemented clean-room from the public
+ELF specification.
+
+**No console game or OS image boots yet** — and that is the honest state of
+every PS5 emulator effort on earth.
 
 ## 4. GPU subsystem (abstraction + working headless Vulkan backend)
 

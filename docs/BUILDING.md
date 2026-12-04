@@ -76,12 +76,28 @@ cmake --preset debug && cmake --build --preset debug && ctest --preset debug
 ## Runtime options (`ps5emu`)
 
 ```
---backend <vulkan|null>   GPU backend (default: vulkan, degrades to null)
---frames <n>              headless frames to render (default: 1)
---verify / --no-verify    pixel readback verification (default: on)
---selftest                core memory self-test, no GPU needed
+(default)                  headless GPU demo (render + pixel verification)
+--backend <vulkan|null>    GPU backend (default: vulkan, degrades to null)
+--frames <n>               headless frames to render (default: 1)
+--verify / --no-verify     pixel readback verification (default: on)
+--selftest                 core memory self-test, no GPU needed
+--run-demo                 run hand-assembled guest programs on the interpreter
+--elf <file>               load an ELF64 x86-64 executable into guest memory
+--run                      with --elf: execute the loaded program
+--max-instructions <n>     execution cap for --run/--run-demo (default 1000000)
 --version, -h/--help
 ```
+
+## Sanitizer builds
+
+```bash
+cmake -B build-san -DCMAKE_BUILD_TYPE=Debug -DPS5EMU_ENABLE_SANITIZERS=ON
+cmake --build build-san -j"$(nproc)"
+ctest --test-dir build-san --output-on-failure
+```
+
+Enables AddressSanitizer + UndefinedBehaviorSanitizer (GCC/Clang). The full
+test suite is verified clean under both.
 
 ## Regenerating shaders
 

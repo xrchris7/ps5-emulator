@@ -7,7 +7,7 @@
 [![CI](https://github.com/YOUR_USERNAME/ps5-emulator/actions/workflows/ci.yml/badge.svg)](https://github.com/YOUR_USERNAME/ps5-emulator/actions/workflows/ci.yml)
 ![License](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)
 ![C++](https://img.shields.io/badge/C%2B%2B-20-00599C.svg)
-![Status](https://img.shields.io/badge/status-v0.1.0%20foundation-orange.svg)
+![Status](https://img.shields.io/badge/status-v0.2.0-orange.svg)
 ![Platforms](https://img.shields.io/badge/platforms-Linux%20%C2%B7%20Windows%20%C2%B7%20macOS-lightgrey.svg)
 
 </div>
@@ -29,19 +29,22 @@ documentation instead of folklore, CI instead of "works on my machine."
 **No game boots yet — homebrew or retail.** Every claim below about what
 "works" is enforced by the test suite and CI.
 
-## What works today (v0.1.0)
+## What works today (v0.2.0)
 
 | Component | Status | Details |
 |---|---|---|
-| Build system | ✅ working | CMake ≥ 3.16, C++20, Linux/macOS/Windows, warning-clean |
+| Build system | ✅ working | CMake ≥ 3.16, C++20, Linux/macOS/Windows, warning-clean, optional ASan/UBSan |
 | Virtual memory subsystem | ✅ working + tested | page-granular mapping, protections, overlap/alignment enforcement |
 | Physical memory + address space | ✅ working + tested | commit/release, bounds-checked typed access, dumps |
 | Logging framework | ✅ working | leveled, timestamped, colored, thread-safe |
 | HLE library framework | ✅ working + tested | registry, lifecycle, lookup — concrete libraries are roadmap |
-| CPU scaffolding (Zen 2 / x86-64) | 📐 interfaces only | register model + micro-decoder (NOP/HLT/RET); JIT is roadmap M2 |
+| **x86-64 interpreter** | ✅ **working + tested** | 20-opcode subset (MOV/ADD/SUB/XOR/CMP/INC/PUSH/POP/JMP/CALL/RET/JZ/JNZ…), REX prefixes, ZF flags, faults on unmapped/protected guest memory |
+| **ELF64 loader** | ✅ **working + tested** | validates ET_EXEC x86-64 images, loads PT_LOAD segments into guest memory, entry point; relocations/PIE = roadmap |
 | GPU abstraction + Null backend | ✅ working | `IGpuDevice`, graceful degradation |
 | **Vulkan backend (headless)** | ✅ **working + verified** | full pipeline, render, host readback, **pixel verification** |
-| Audio / input | 📐 interfaces only | Null implementations; real backends are roadmap M1/M4 |
+| Input layer | ✅ partial | DualSense-style button constants + stick dead-zone math (tested); device backends = M1/M4 |
+| Audio backend | 📐 interface only | Null implementation; real backend = roadmap M1 |
+| CPU: full ISA + JIT | 🚧 roadmap | M2 — the interpreter is the reference the JIT will be validated against |
 | Windowed presentation | 🚧 not started | roadmap M1 |
 | Boot chain / games | 🚧 not started | roadmap M5 (v1.0 target: freely-licensed homebrew) |
 
@@ -76,6 +79,35 @@ pixel verification : PASS
 overall            : OK
 ```
 
+### …and it executes guest programs
+
+v0.2.0 adds a real (subset) x86-64 interpreter and an ELF64 loader. This is
+a hand-assembled loop computing 1+2+…+10 **through the protected guest memory
+subsystem**, plus CALL/RET discipline via a guest stack:
+
+```console
+$ ./build/bin/ps5emu --run-demo
+Program 1 — sum 1..10 (loop: add/inc/cmp/jnz):
+  rax =0x0000000000000037  rcx =0x000000000000000b  rdx =0x...  ...
+  rsp =0x0000000081002000  ...
+  rip=0x80000014  retired=43  halted=yes  ZF=1
+  expected rax=55 rcx=11 -> PASS
+
+Program 2 — call/ret with guest stack:
+  rax =0x000000000000002a  ...  rdi =0x000000000000002a  ...
+  expected rax=42 rdi=42 rsp restored -> PASS
+```
+
+And it loads + runs a real ELF file end-to-end:
+
+```console
+$ ./build/bin/ps5emu --elf hello.elf --run
+  entry point: 0x81000000
+  segment: vaddr=0x81000000 filesz=6 memsz=6 flags=7
+Execution result:
+  rax =0x000000000000002a  ...  retired=2  halted=yes
+```
+
 ## Quick start
 
 ```bash
@@ -85,9 +117,14 @@ sudo apt install -y cmake g++ libvulkan-dev mesa-vulkan-drivers
 cmake -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
 cmake --build build -j"$(nproc)"
 
-ctest --test-dir build --output-on-failure              # 25 unit tests
+ctest --test-dir build --output-on-failure              # 45 unit tests
 ./build/bin/ps5emu --selftest                           # memory self-test
+./build/bin/ps5emu --run-demo                           # guest program demo
+./build/bin/ps5emu --elf my.elf --run                   # load + run an ELF64
 ./build/bin/ps5emu --backend vulkan --frames 3 --verify # render demo
+
+# Optional: AddressSanitizer + UndefinedBehaviorSanitizer
+cmake -B build-san -DCMAKE_BUILD_TYPE=Debug -DPS5EMU_ENABLE_SANITIZERS=ON
 ```
 
 Windows/macOS instructions, options and troubleshooting:
@@ -111,10 +148,10 @@ Full details, diagrams and design principles: **[docs/ARCHITECTURE.md](docs/ARCH
 |---|---|---|
 | **M0** | Foundation: memory, GPU abstraction, headless verified Vulkan, tests, CI, docs | ✅ **v0.1.0** |
 | **M1** | Windowed presentation, input, basic audio | 🔜 next |
-| **M2** | CPU: full x86-64 decode + interpreter (+ JIT research) | planned |
+| **M2** | CPU: full x86-64 decode + interpreter (+ JIT research) | 🚧 **in progress** — subset interpreter + ELF loader shipped in v0.2.0 |
 | **M3** | GPU: RDNA2-style command streams, descriptors, shader translation research | planned |
 | **M4** | HLE libraries: kernel services, save data, controller | planned |
-| **M5 / v1.0** | Boot chain: run a freely-licensed homebrew ELF end-to-end | target |
+| **M5 / v1.0** | Boot chain: run a freely-licensed homebrew ELF end-to-end | target — ELF loading already works (v0.2.0) |
 
 Honest milestones with acceptance criteria: **[docs/ROADMAP.md](docs/ROADMAP.md)**.
 

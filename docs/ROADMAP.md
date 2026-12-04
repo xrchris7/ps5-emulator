@@ -57,17 +57,24 @@ mixes silence or a test tone.
 
 - [ ] Complete x86-64 decode tables for the baseline ISA (prefixes, ModRM,
       SIB, displacements, immediate sizes)
-- [ ] Reference interpreter behind `ICpu::step` — correct, slow, testable
-      against a public x86-64 test corpus
-- [ ] Guest memory integration: instructions/fetches flow through
-      `AddressSpace` (protections enforced on fetch)
+- [x] Reference interpreter behind `ICpu::step` — **shipped in v0.2.0** as
+      `SimpleCpu`: documented 20-opcode subset, register-only addressing, REX
+      prefixes, ZF flag, guest-memory fetch/access through `AddressSpace` with
+      protection enforcement, clean fault model. Tested against
+      hand-assembled routines (45-case suite).
+- [x] Guest memory integration — **shipped in v0.2.0**: every fetch/read/write
+      flows through `AddressSpace`; unmapped/protected access faults and halts
+      the core instead of crashing the host.
+- [ ] Extend the interpreter: memory operands (ModRM mod≠3), two-byte opcode
+      map, conditional jumps on more flags, INT3 debug traps
 - [ ] Thread model skeleton: per-core `CoreState`, deterministic stepping
 - [ ] Research spike: JIT structure (x86-64 host on x86-64 guests can use
       simple reinterpretation; other hosts need real translation)
 
-**Acceptance:** interpreter executes a hand-written "hello" routine through
-`AddressSpace`-backed guest memory; unit tests cover decode tables against a
-public opcode reference.
+**Acceptance:** ~~interpreter executes a hand-written "hello" routine through
+`AddressSpace`-backed guest memory~~ ✔ done (v0.2.0: `ps5emu --run-demo`,
+`ps5emu --elf prog --run`); unit tests cover the decoder subset ✔; remaining:
+full decode tables validated against a public opcode reference.
 
 ## M3 — GPU: from demo pipeline to command streams (target v0.4.0+)
 
@@ -97,14 +104,17 @@ syscalls through the registry and observes correct side effects in tests.
 
 ## M5 — Boot chain & homebrew (target v1.0)
 
-- [ ] ELF loading into `AddressSpace`
+- [x] ELF loading into `AddressSpace` — **shipped in v0.2.0**: `ElfLoader`
+      validates ET_EXEC x86-64 images and maps PT_LOAD segments (BSS-tail
+      zeroing, flag-derived protections). Relocations (ET_REL/ET_DYN) remain.
 - [ ] Boot flow: reset vector → entry point → `ICpu::step` loop with GPU +
       audio + input services running
 - [ ] First freely-licensed homebrew binary boots, renders, and exits
       cleanly
 
 **Acceptance:** `ps5emu --boot hello.elf` runs a homebrew program that draws a
-verified frame and halts; CI builds the whole chain.
+verified frame and halts; CI builds the whole chain. (Loading + interpretation
+already work as of v0.2.0 — `ps5emu --elf hello.elf --run`.)
 
 ## Beyond v1.0 (long-horizon research)
 

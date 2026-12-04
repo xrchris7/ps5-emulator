@@ -29,7 +29,7 @@ documentation instead of folklore, CI instead of "works on my machine."
 **No game boots yet — homebrew or retail.** Every claim below about what
 "works" is enforced by the test suite and CI.
 
-## What works today (v0.2.0)
+## What works today (v0.3.0)
 
 | Component | Status | Details |
 |---|---|---|
@@ -37,12 +37,13 @@ documentation instead of folklore, CI instead of "works on my machine."
 | Virtual memory subsystem | ✅ working + tested | page-granular mapping, protections, overlap/alignment enforcement |
 | Physical memory + address space | ✅ working + tested | commit/release, bounds-checked typed access, dumps |
 | Logging framework | ✅ working | leveled, timestamped, colored, thread-safe |
-| HLE library framework | ✅ working + tested | registry, lifecycle, lookup — concrete libraries are roadmap |
-| **x86-64 interpreter** | ✅ **working + tested** | 20-opcode subset (MOV/ADD/SUB/XOR/CMP/INC/PUSH/POP/JMP/CALL/RET/JZ/JNZ…), REX prefixes, ZF flags, faults on unmapped/protected guest memory |
+| HLE library framework | ✅ working + tested | registry + **8 representative SCE system modules** with symbol tables and stub implementations (the shadPS4-style resolver seam) — dump them with `ps5emu --list-hle` |
+| **x86-64 interpreter** | ✅ **working + tested** | 35+-opcode subset: register **and memory operands** (disp8/disp32, RIP-relative), 0x0F two-byte map (MOVZX, SETcc), REX prefixes, ZF/SF flags, faults on unmapped/protected guest memory |
 | **ELF64 loader** | ✅ **working + tested** | validates ET_EXEC x86-64 images, loads PT_LOAD segments into guest memory, entry point; relocations/PIE = roadmap |
 | GPU abstraction + Null backend | ✅ working | `IGpuDevice`, graceful degradation |
 | **Vulkan backend (headless)** | ✅ **working + verified** | full pipeline, render, host readback, **pixel verification** |
-| Input layer | ✅ partial | DualSense-style button constants + stick dead-zone math (tested); device backends = M1/M4 |
+| **GPU command processor** | ✅ **working + tested** | PM4-style (GNM/AGC family) packet parsing + dispatch — draw / register / event / DMA packets; the ingestion seam real console GPUs use |
+| Input layer | ✅ partial | button constants + dead-zone math + **DualSense model** (battery, IMU, touchpad, light bar, adaptive triggers — tested); device backends = M1/M4 |
 | Audio backend | 📐 interface only | Null implementation; real backend = roadmap M1 |
 | CPU: full ISA + JIT | 🚧 roadmap | M2 — the interpreter is the reference the JIT will be validated against |
 | Windowed presentation | 🚧 not started | roadmap M1 |
@@ -148,12 +149,14 @@ Full details, diagrams and design principles: **[docs/ARCHITECTURE.md](docs/ARCH
 |---|---|---|
 | **M0** | Foundation: memory, GPU abstraction, headless verified Vulkan, tests, CI, docs | ✅ **v0.1.0** |
 | **M1** | Windowed presentation, input, basic audio | 🔜 next |
-| **M2** | CPU: full x86-64 decode + interpreter (+ JIT research) | 🚧 **in progress** — subset interpreter + ELF loader shipped in v0.2.0 |
-| **M3** | GPU: RDNA2-style command streams, descriptors, shader translation research | planned |
-| **M4** | HLE libraries: kernel services, save data, controller | planned |
+| **M2** | CPU: full x86-64 decode + interpreter (+ JIT research) | 🚧 **in progress** — interpreter + ELF loader in v0.2.0; memory operands + two-byte opcode map in v0.3.0 |
+| **M3** | GPU: command streams, descriptors, shader translation | 🚧 PM4-style command processor shipped in v0.3.0 |
+| **M4** | HLE libraries: kernel services, save data, controller | 🚧 SCE module registry + DualSense model shipped in v0.3.0 |
 | **M5 / v1.0** | Boot chain: run a freely-licensed homebrew ELF end-to-end | target — ELF loading already works (v0.2.0) |
 
 Honest milestones with acceptance criteria: **[docs/ROADMAP.md](docs/ROADMAP.md)**.
+Architecture grounded in a survey of how real console emulators are built
+(RPCS3, shadPS4, and the 2026 PS5 projects): **[docs/RESEARCH.md](docs/RESEARCH.md)**.
 
 ## Project layout
 

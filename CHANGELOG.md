@@ -6,6 +6,55 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-04
+
+Research-driven release: the architecture is now grounded in a survey of how
+shipping console emulators are actually built (see `docs/RESEARCH.md`).
+
+### Added
+
+- **Industry research document** (`docs/RESEARCH.md`): survey of RPCS3
+  (PS3), shadPS4 (PS4), and the 2026 PS5 projects (KytyPS5, SharpEmu,
+  Prosperity, AnyPS5, RPCSX, shadps5); what a real PS5 emulator stack
+  requires (Zen 2 native execution, AGC/PM4 GPU commands, HLE'd system
+  libraries, decrypted-dump content policy); gap analysis and the decisions
+  this release adopts.
+- **SCE HLE system modules** (`hle::SceModule`, `register_default_sce_modules`):
+  8 representative PS4/PS5-style system libraries (libkernel,
+  libSceLibcInternal, libSceGnmDriver, libScePad, libSceAudioOut,
+  libSceRtcLib, libSceDisplay, libSceSysmem) with symbol tables and
+  diagnostic stub implementations — modeled on shadPS4's InitHLELibs /
+  SymbolsResolver design. Clean-room: representative public symbol names,
+  no proprietary SDK material.
+- **PM4-style command processor** (`gpu::CommandProcessor`): parses
+  GNM/AGC-family command streams (16-byte slots, PM4-like header: 3-bit type
+  + request count) and executes Draw / SetRegister / EventWrite / DmaData /
+  UserMarker packets against an `ICommandSink`, with a register file and
+  execution stats — the guest-command ingestion seam real console GPUs use.
+- **DualSense controller model** (`input::DualSenseState`): battery, IMU,
+  touchpad, light bar, adaptive-trigger effects, mic-mute LED, and headphone
+  gain on top of the generic `PadState`, plus `from_pad()` projection.
+- **x86-64 interpreter expansion**: ModRM memory operands (mod=0/1/2 with
+  disp8/disp32 and RIP-relative addressing; SIB faults cleanly), the 0x0F
+  two-byte opcode map (MOVZX r/m8, SETE/SETNE/SETL/SETLE r/m8), SF flag
+  modeling, PUSH imm8/imm32, MOVSXD, IMUL imm8/imm32, XCHG, TEST, byte MOV
+  (0x88/0x8A with x86 upper-bit-preserving register semantics), CWDE/CDQ.
+- **`ps5emu --list-hle`**: dumps the registered HLE module/symbol tables.
+
+### Changed
+
+- Roadmap M2/M3/M4 re-grounded against the research, with partial-ship
+  markers; test suite grown 45 → 65 cases (SCE modules, DualSense, command
+  processor, interpreter memory addressing).
+- Test harness: `REQUIRE_*` macros now increment the failure counter, so an
+  aborted case can no longer masquerade as a pass.
+
+### Fixed
+
+- `VirtualMemory.QueryReconstructsContiguousMapping` requested a mapping
+  larger than its backing store (latent failure, previously masked by the
+  harness bug above); the store now spans offset + mapped size.
+
 ## [0.2.0] - 2026-12-04
 
 ### Added

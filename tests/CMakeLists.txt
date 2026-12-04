@@ -13,7 +13,8 @@ add_executable(
     test_input.cpp
     test_sce_modules.cpp
     test_dualsense.cpp
-    test_gnm.cpp)
+    test_gnm.cpp
+    test_sfo_vfs.cpp)
 
 target_link_libraries(ps5emu_tests PRIVATE ps5emu_core ps5emu_gpu)
 

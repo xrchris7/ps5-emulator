@@ -4,7 +4,7 @@
 
 **An open-source PS5 emulation research platform — clean-room, original code only.**
 
-[![CI](https://github.com/YOUR_USERNAME/ps5-emulator/actions/workflows/ci.yml/badge.svg)](https://github.com/YOUR_USERNAME/ps5-emulator/actions/workflows/ci.yml)
+[![CI](https://github.com/xrchris7/ps5-emulator/actions/workflows/ci.yml/badge.svg)](https://github.com/xrchris7/ps5-emulator/actions/workflows/ci.yml)
 ![License](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)
 ![C++](https://img.shields.io/badge/C%2B%2B-20-00599C.svg)
 ![Status](https://img.shields.io/badge/status-v0.2.0-orange.svg)

@@ -84,6 +84,6 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   (M0–M5 with acceptance criteria), `docs/BUILDING.md`, `CONTRIBUTING.md`,
   issue/PR templates, Contributor Covenant, GPL-3.0 license.
 
-[Unreleased]: https://github.com/YOUR_USERNAME/ps5-emulator/compare/v0.2.0...HEAD
-[0.2.0]: https://github.com/YOUR_USERNAME/ps5-emulator/releases/tag/v0.2.0
-[0.1.0]: https://github.com/YOUR_USERNAME/ps5-emulator/releases/tag/v0.1.0
+[Unreleased]: https://github.com/xrchris7/ps5-emulator/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/xrchris7/ps5-emulator/releases/tag/v0.2.0
+[0.1.0]: https://github.com/xrchris7/ps5-emulator/releases/tag/v0.1.0

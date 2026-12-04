@@ -21,7 +21,7 @@ engineering. Read this before opening your first pull request.
 ## Getting started
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/ps5-emulator.git
+git clone https://github.com/xrchris7/ps5-emulator.git
 cd ps5-emulator
 cmake -B build -DCMAKE_BUILD_TYPE=Debug
 cmake --build build -j"$(nproc)"

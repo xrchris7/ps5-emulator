@@ -71,3 +71,11 @@ jobs:
         run: cmake --build build -j"$(sysctl -n hw.ncpu)"
       - name: Unit tests
         run: ctest --test-dir build --output-on-failure
+
+  compatibility-db:
+    name: Compatibility database validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate docs/compatibility/compatibility.json
+        run: python3 tools/check_compatibility.py

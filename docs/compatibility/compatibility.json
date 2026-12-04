@@ -1,0 +1,137 @@
+{
+  "schema_version": 1,
+  "emulator": "ps5-emulator",
+  "emulator_version": "0.4.0",
+  "updated": "2026-12-04",
+  "status_vocabulary": [
+    "not-implemented",
+    "untested",
+    "does-not-boot",
+    "boots-to-menu",
+    "in-engine",
+    "playable",
+    "perfect"
+  ],
+  "titles": [
+    {
+      "name": "Astro Bot",
+      "title_id": "PPSA21564",
+      "developer": "Team Asobi (PlayStation Studios)",
+      "this_project": {
+        "status": "not-implemented",
+        "tested_on": null,
+        "details": "ps5-emulator cannot boot any retail title. Missing subsystems: AGC/PM4 GPU command translation to a renderable path, RDNA shader recompilation, kernel/pad/audio HLE beyond the stub registry (v0.4.0), decrypted-module support, and a guest loader for packaged content. There is nothing to test until roadmap M3-M5 land."
+      },
+      "public_landscape": {
+        "as_of": "2026-12-04",
+        "best_reported": {
+          "project": "Jetsku/KytyPS5 community fork (int22)",
+          "stage": "in-engine (reported frame rates in early levels)",
+          "source": "https://github.com/Jetsku/KytyPS5/releases (int22 notes, 2026-11-18)",
+          "notes": "Fork release notes report Astro Bot running without game patches: Sky Garden 50.5-55.2 fps, Pirate Island 51.9-53.3 fps, Sponge 40.8-53.0 fps on Ryzen 9 7950X3D + RTX 3090. Third-party fork; not independently verified by this project."
+        },
+        "other_platforms": "Official KytyPS5 (Windows/Linux, build v0.3.0, tested 2026-10-28, i9-10850K + RTX 3060): intro cutscene renders, then crash at its end; a carried-over save reached level-select before a level load. Their own page stresses: 'In game' here covers the cutscene and menu, not a playable stage (community report #1965, https://www.kytyps5emu.com/). Official KytyPS5 on macOS: does not boot — MoltenVK lacks required Vulkan features (community report #1319, 2026-10-09)."
+      }
+    },
+    {
+      "name": "Astro's Playroom",
+      "title_id": null,
+      "developer": "Team Asobi (PlayStation Studios)",
+      "this_project": {
+        "status": "not-implemented",
+        "tested_on": null,
+        "details": "Same missing subsystems as Astro Bot. No boot attempt is possible with the current codebase."
+      },
+      "public_landscape": {
+        "as_of": "2026-12-04",
+        "best_reported": {
+          "project": "Jetsku/KytyPS5 community fork",
+          "stage": "unspecified",
+          "source": "https://github.com/Jetsku/KytyPS5/releases (int22 notes, 2026-11-18)",
+          "notes": "Fork notes mention performance work for 'Astro Bot and Astro's Playroom' (int22) and an Astro Bot 'too many objects' crash fix (int20), implying both titles run there. No stage-level detail verified by this project."
+        },
+        "other_platforms": null
+      }
+    },
+    {
+      "name": "Cyberpunk 2077",
+      "title_id": null,
+      "developer": "CD Projekt Red",
+      "this_project": {
+        "status": "not-implemented",
+        "tested_on": null,
+        "details": "Cannot boot any retail title; see Astro Bot entry for the missing subsystem list."
+      },
+      "public_landscape": {
+        "as_of": "2026-12-04",
+        "best_reported": {
+          "project": "KytyPS5 (official)",
+          "stage": "reported running (stage not independently verified)",
+          "source": "https://github.com/KytyPS5/KytyPS5 (compatibility section, accessed 2026-12-04)",
+          "notes": "Listed with a 'running in KytyPS5' screenshot caption on the official repository. No stage/playability data published there."
+        },
+        "other_platforms": null
+      }
+    },
+    {
+      "name": "Demon's Souls",
+      "title_id": null,
+      "developer": "Bluepoint Games",
+      "this_project": {
+        "status": "not-implemented",
+        "tested_on": null,
+        "details": "Cannot boot any retail title; see Astro Bot entry for the missing subsystem list."
+      },
+      "public_landscape": {
+        "as_of": "2026-12-04",
+        "best_reported": {
+          "project": "KytyPS5 (official) + Jetsku fork",
+          "stage": "reported running (stage not independently verified)",
+          "source": "https://github.com/KytyPS5/KytyPS5 (compatibility section, accessed 2026-12-04)",
+          "notes": "Listed as running in official KytyPS5 materials; the Jetsku fork's int22 notes mention shader and texture fixes for it."
+        },
+        "other_platforms": null
+      }
+    },
+    {
+      "name": "Saros",
+      "title_id": null,
+      "developer": "Bungie / PlayStation Studios",
+      "this_project": {
+        "status": "not-implemented",
+        "tested_on": null,
+        "details": "Cannot boot any retail title; see Astro Bot entry for the missing subsystem list."
+      },
+      "public_landscape": {
+        "as_of": "2026-12-04",
+        "best_reported": {
+          "project": "KytyPS5 (official)",
+          "stage": "reported running (stage not independently verified)",
+          "source": "https://github.com/KytyPS5/KytyPS5 (compatibility section, accessed 2026-12-04)",
+          "notes": "Listed with a 'running in KytyPS5' caption on the official repository."
+        },
+        "other_platforms": null
+      }
+    },
+    {
+      "name": "Silent Hill: The Short Message",
+      "title_id": null,
+      "developer": "Konami",
+      "this_project": {
+        "status": "not-implemented",
+        "tested_on": null,
+        "details": "Cannot boot any retail title; see Astro Bot entry for the missing subsystem list."
+      },
+      "public_landscape": {
+        "as_of": "2026-12-04",
+        "best_reported": {
+          "project": "KytyPS5 (official)",
+          "stage": "reported running (stage not independently verified)",
+          "source": "https://github.com/KytyPS5/KytyPS5 (compatibility section, accessed 2026-12-04)",
+          "notes": "Listed with a 'running in KytyPS5' caption on the official repository."
+        },
+        "other_platforms": null
+      }
+    }
+  ]
+}

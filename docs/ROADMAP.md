@@ -17,6 +17,13 @@ hard target is therefore modest and achievable:
 
 Retail compatibility is a long-tail research goal, pursued in the open.
 
+This roadmap is grounded in a survey of how shipping console emulators are
+actually built — RPCS3 (PS3), shadPS4 (PS4), and the 2026 PS5 projects
+(KytyPS5, SharpEmu, Prosperity, AnyPS5, RPCSX, shadps5). The findings —
+notably that PS5's Zen 2 CPU needs no instruction translation on x86-64
+hosts, and that AGC GPU command buffers are standard PM4 packets — live in
+**docs/RESEARCH.md** and shaped the v0.3.0 additions below.
+
 ---
 
 ## M0 — Foundation ✅ (v0.1.0, shipped)
@@ -65,8 +72,11 @@ mixes silence or a test tone.
 - [x] Guest memory integration — **shipped in v0.2.0**: every fetch/read/write
       flows through `AddressSpace`; unmapped/protected access faults and halts
       the core instead of crashing the host.
-- [ ] Extend the interpreter: memory operands (ModRM mod≠3), two-byte opcode
-      map, conditional jumps on more flags, INT3 debug traps
+- [x] Extend the interpreter — **partially shipped in v0.3.0**: ModRM memory
+      operands (mod≠3: disp8/disp32, RIP-relative), the 0x0F two-byte opcode
+      map (MOVZX, SETE/SETNE/SETL/SETLE), SF flag modeling, PUSH imm,
+      MOVSXD, IMUL, XCHG, TEST, byte MOV, CWDE/CDQ. Remaining: SIB addressing,
+      CF/OF flags, INT3 debug traps, string/locked/SIMD ops.
 - [ ] Thread model skeleton: per-core `CoreState`, deterministic stepping
 - [ ] Research spike: JIT structure (x86-64 host on x86-64 guests can use
       simple reinterpretation; other hosts need real translation)
@@ -78,8 +88,13 @@ full decode tables validated against a public opcode reference.
 
 ## M3 — GPU: from demo pipeline to command streams (target v0.4.0+)
 
-- [ ] RDNA2-style command stream structures (public documentation only) and
-      an ingestion layer that feeds `IGpuDevice`
+- [x] PM4-style command processor — **shipped in v0.3.0**
+      (`gpu::CommandProcessor`): research shows PS5 AGC command buffers are
+      standard PM4 type-3 packets (docs/RESEARCH.md §5); this implements the
+      subset structure — draw / register / event / DMA / marker packets
+      dispatched to an `ICommandSink` — as the ingestion seam.
+- [ ] Extend toward the full AGC/GNM packet set and feed `IGpuDevice` /
+      the Vulkan backend from parsed streams
 - [ ] Descriptor set management (buffer/texture descriptors from emulated
       memory)
 - [ ] Render target management (multiple RTs, depth/stencil)
@@ -92,10 +107,17 @@ caller.
 
 ## M4 — HLE libraries & system services (target v0.5.0+)
 
-- [ ] Kernel library framework: module loading, symbol resolution, syscall
-      dispatch table (clean-room, from public research)
+- [x] HLE module framework — **shipped in v0.3.0** (`hle::SceModule` +
+      `register_default_sce_modules`): the shadPS4-style symbols-resolver
+      seam with 8 representative system modules (kernel, libc, GNM driver,
+      pad, audio out, RTC, display, sysmem) and diagnostic stubs; dump with
+      `ps5emu --list-hle`.
+- [ ] NID-hash symbol resolution, real implementations replacing stubs,
+      syscall dispatch, module loading from decrypted dumps
 - [ ] Save-data interface
-- [ ] Controller HLE library (pad events → `PadState`)
+- [x] DualSense controller model — **shipped in v0.3.0**
+      (`input::DualSenseState`: battery, IMU, touchpad, light bar, adaptive
+      triggers, mic mute); libScePad HLE wiring and device backends remain
 - [ ] Audio HLE library wiring (`IAudioBackend` consumers)
 - [ ] Time/rtc, random, and misc service stubs with deterministic behavior
 
